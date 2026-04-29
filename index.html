@@ -158,14 +158,14 @@ html,body{height:100%;margin:0;background:#fff;}
 .popup::before{
   content:'';
   position:absolute;
-  top:-6px;
-  left:50%;
+  top:50%;
+  left:-6px;
   width:12px;
   height:12px;
   background:#fff;
-  border-top:1px solid #d9dde3;
+  border-bottom:1px solid #d9dde3;
   border-left:1px solid #d9dde3;
-  transform:translateX(-50%) rotate(45deg);
+  transform:translateY(-50%) rotate(45deg);
 }
 .pu-head{
   background:#d01825;border-radius:10px 10px 0 0;
@@ -585,7 +585,7 @@ function viewBoxToMapOuter(vx, vy) {
 function posPopup(r) {
   const { x: pinX, y: pinY, scale } = viewBoxToMapOuter(r._px, r._py);
   const pad = 6;
-  const aboveGap = 10 + (BR + 7) * scale;
+  const sideGap = 10 + (BR + 7) * scale;
 
   popup.style.visibility = 'hidden';
   popup.style.display = 'block';
@@ -594,16 +594,13 @@ function posPopup(r) {
   popup.style.visibility = '';
   popup.style.display = '';
 
-  let left = pinX - pw * 0.5;
-  let top = pinY - ph - aboveGap;
+  let left = pinX + sideGap;
+  let top = pinY - ph * 0.5;
 
   const or = mapOuter.getBoundingClientRect();
-  if (left < pad) left = pad;
-  if (left + pw > or.width - pad) left = or.width - pw - pad;
-  if (top < pad) {
-    top = pinY + aboveGap;
-  }
+  if (left + pw > or.width - pad) left = Math.max(pad, or.width - pw - pad);
   if (top + ph > or.height - pad) top = Math.max(pad, or.height - ph - pad);
+  if (top < pad) top = pad;
 
   popup.style.left = left + 'px';
   popup.style.top = top + 'px';
