@@ -1,0 +1,628 @@
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;margin:0;background:#fff;}
+
+.sec{
+  background:#fff;
+  font-family:'Inter',system-ui,sans-serif;
+  height:100vh;
+  min-height:520px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.head{
+  text-align:center;
+  padding:22px 24px 24px;
+  flex-shrink:0;
+  background:transparent;
+}
+.head h2{
+  font-size:50px;
+  font-weight:700;
+  color:#0d1b2e;
+  line-height:1.15;
+  letter-spacing:-.02em;
+}
+.head h2 em{color:#c91f26;font-style:normal;}
+.head p{
+  color:#6b7c8b;
+  font-size:20px;
+  margin-top:10px;
+  letter-spacing:.01em;
+  line-height:1.45;
+}
+
+.map-outer{
+  position:relative;
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:#fff;
+  line-height:0;
+  outline:none;
+}
+#worldSvg{
+  position:relative;
+  z-index:1;
+  flex:1;
+  min-height:0;
+  width:100%;
+  display:block;
+  overflow:hidden;
+  background:transparent;
+}
+.region-glow{
+  position:absolute;
+  z-index:2;
+  width:0;
+  height:0;
+  border-radius:50%;
+  pointer-events:none;
+  opacity:0;
+  transform:translate(-50%,-50%);
+  transition:opacity .22s ease;
+  background:radial-gradient(circle, rgba(61,142,196,.34) 0%, rgba(61,142,196,.16) 34%, rgba(61,142,196,.07) 56%, rgba(61,142,196,0) 78%);
+  filter:saturate(1.05);
+}
+.region-glow.show{opacity:1;}
+
+/* đất: một màu xám nhạt; khi chọn vùng (hover pin) → xanh dương */
+.land{
+  fill:#c5d1d9;
+  stroke:#d2dde5;
+  stroke-width:.26;
+  transition:fill .28s ease,stroke .28s ease;
+}
+.land.hi{
+  fill:#3d8ec4;
+  stroke:#2d7eb0;
+}
+
+/* một lớp lưới địa lý — tránh đúp line khi chồng step 22° + 44° */
+.grat-grid{
+  pointer-events:none;
+  shape-rendering:geometricPrecision;
+}
+
+/* pin */
+.pin-g{cursor:pointer;}
+.pin-fx{pointer-events:none;transition:opacity .22s ease;}
+.pin-halo{
+  fill:rgba(201,31,38,.2);
+  transform-box:fill-box;transform-origin:center;
+  animation:pin-halo-breathe 2.2s ease-in-out infinite;
+}
+.pin-pulse-ring{
+  fill:none;stroke:#c91f26;stroke-width:1.35;stroke-linecap:round;opacity:.55;
+  transform-box:fill-box;transform-origin:50% 50%;
+  animation:pin-ripple 2.4s cubic-bezier(.2,.6,.2,1) infinite;
+  vector-effect:non-scaling-stroke;
+}
+.pin-pulse-ring--b{animation-delay:1.2s;}
+@keyframes pin-halo-breathe{
+  0%,100%{transform:scale(.88);opacity:.4;}
+  50%{transform:scale(1.12);opacity:.7;}
+}
+@keyframes pin-ripple{
+  0%{transform:scale(.4);opacity:.5;}
+  100%{transform:scale(2.35);opacity:0;}
+}
+.pin-g:hover .pin-fx,
+.pin-g.open  .pin-fx{opacity:0;}
+.pin-dot-wrap{
+  transition:opacity .2s ease,transform .2s ease,filter .2s ease;
+  transform-origin:center;transform-box:fill-box;
+  filter:drop-shadow(0 0 2px rgba(201,31,38,.15));
+}
+.pin-g:hover .pin-dot-wrap,
+.pin-g.open  .pin-dot-wrap{opacity:0;transform:scale(.5);filter:none;}
+.pin-badge-wrap{
+  opacity:0;
+  transition:opacity .2s ease,transform .2s ease,filter .2s ease;
+  transform-origin:center;transform-box:fill-box;
+  transform:scale(.65);
+  filter:drop-shadow(0 1px 3px rgba(13,27,46,.12));
+  pointer-events:none;
+}
+.pin-g:hover .pin-badge-wrap,
+.pin-g.open  .pin-badge-wrap{opacity:1;transform:scale(1);filter:drop-shadow(0 2px 8px rgba(201,31,38,.25));pointer-events:auto;}
+
+@media (prefers-reduced-motion:reduce){
+  .pin-halo,.pin-pulse-ring{animation:none !important;}
+  .pin-pulse-ring{opacity:0;}
+  .pin-halo{opacity:.45;transform:scale(1);}
+}
+
+/* left/top from JS; no translateX(-50%) on box (avoids double offset) */
+.popup{
+  position:absolute;
+  width:210px;z-index:50;
+  opacity:0;pointer-events:none;
+  transition:opacity .18s ease,transform .18s ease;
+  transform:translateY(4px);
+  border-radius:10px;
+  background:#ffffff;
+  border:1px solid #d9dde3;
+  box-shadow:0 10px 28px rgba(7,22,45,.18);
+  overflow:visible;
+}
+.popup.show{
+  opacity:1;pointer-events:auto;
+  transform:translateY(0);
+}
+.popup::before{
+  content:'';
+  position:absolute;
+  top:-6px;
+  left:50%;
+  width:12px;
+  height:12px;
+  background:#fff;
+  border-top:1px solid #d9dde3;
+  border-left:1px solid #d9dde3;
+  transform:translateX(-50%) rotate(45deg);
+}
+.pu-head{
+  background:#d01825;border-radius:10px 10px 0 0;
+  padding:10px 12px 9px;
+  text-align:left;
+  font-size:16px;
+  font-weight:600;
+  color:#fff;
+  letter-spacing:0;
+  line-height:1.05;
+  text-transform:none;
+}
+.pu-body{
+  background:#eff1f4;
+  border-radius:0 0 10px 10px;
+  padding:6px 4px 8px;
+  box-shadow:none;
+}
+.pu-item{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:12.5px;
+  color:#1e2329;
+  padding:6px 8px;
+  margin:2px 4px;
+  border:1px solid transparent;
+  border-radius:8px;
+  cursor:pointer;
+  transition:background .12s ease,border-color .12s ease,color .12s ease;
+  line-height:1.3;
+}
+.pu-item:hover{
+  background:#dce2eb;
+  border-color:#2b77f3;
+  color:#2b77f3;
+}
+.pu-flag{
+  width:20px;
+  height:14px;
+  object-fit:cover;
+  border-radius:2px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.08);
+}
+.pu-name{flex:1;}
+.pu-arrow{
+  font-size:20px;
+  line-height:1;
+  color:#1f2630;
+  transform:translateY(-1px);
+}
+.pu-item:hover .pu-arrow{color:#2b77f3;}
+.pu-caret{
+  display:none;
+}
+
+/* region labels */
+.rlabel{
+  font-family:'Inter',sans-serif;
+  font-size:7.5px;font-weight:600;
+  fill:#8a939d;letter-spacing:.07em;
+  text-transform:uppercase;pointer-events:none;
+  text-anchor:middle;dominant-baseline:middle;
+  opacity:.92;
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute;overflow:hidden">
+  <defs>
+    <symbol id="occ-sym" viewBox="0 0 66 48" preserveAspectRatio="xMidYMid meet">
+      <path d="M64.8848 17.9648C64.8315 17.7529 64.7783 17.4879 64.7251 17.2759C64.6719 26.0196 55.4124 34.6573 42.5876 37.3598C28.4855 40.3803 15.3413 35.0812 13.3191 25.4897C11.1906 15.9512 20.9821 5.7768 35.1374 2.75628C36.8403 2.38534 38.5432 2.17337 40.1928 2.01439C36.3082 1.80242 32.1574 2.12038 27.9534 3.02123C10.1262 6.83663 -2.21973 19.6607 0.334601 31.7427C2.94216 43.7718 19.4389 50.5017 37.266 46.6863C55.0932 42.8709 67.4391 30.0469 64.8848 17.9648Z" fill="#C91F26"/>
+      <path d="M58.9238 20.5077L46.7375 21.5675L58.8173 18.865C58.6045 16.7983 58.2319 14.7847 57.5934 12.718L45.5135 16.7453L57.0612 11.1283C56.9016 10.6513 56.6888 10.1214 56.4759 9.64447C55.8905 8.2137 55.1455 6.88891 54.4005 5.6701L43.4381 12.2941L53.4958 4.34531C52.325 2.70257 50.9947 1.21881 49.6111 0L37.0522 9.96242C37.8505 10.9163 38.5423 12.0821 39.0744 13.4069C39.2341 13.8308 39.3938 14.2547 39.5002 14.6787C39.5534 14.8906 39.6066 15.1026 39.6598 15.2616C39.9259 16.3214 40.0324 17.4342 40.0855 18.494C40.0855 18.759 40.0855 19.0769 40.0855 19.3419C40.0324 20.2957 39.8727 21.2496 39.6066 22.1505C39.5002 22.5215 39.3938 22.8924 39.2341 23.2104C38.968 23.8463 38.7019 24.4821 38.3295 25.0121H58.7641C58.977 23.5813 58.977 22.0446 58.9238 20.5077Z" fill="#C91F26"/>
+      <path d="M51.6869 27.2373L51.7401 27.1313H29.709L32.1569 31.5308H49.2923L51.6869 27.2373Z" fill="#C91F26"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="sec">
+  <div class="head">
+    <h2>Top Jurisdictions for <em>Offshore Company Formation</em></h2>
+    <p>OffShore CompanyCorp is present across all major regions — hover a pin to explore</p>
+  </div>
+  <div class="map-outer" id="mapOuter">
+    <div id="regionGlow" class="region-glow" aria-hidden="true"></div>
+    <div id="popup" class="popup">
+      <div class="pu-head" id="pu-label"></div>
+      <div class="pu-body"  id="pu-body"></div>
+      <div class="pu-caret"></div>
+    </div>
+    <svg id="worldSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script>
+const REGIONS = [
+  {
+    id:'asia', label:'Asia Pacific',
+    lon:118, lat:15,
+    juris:['Hong Kong','Labuan (Malaysia)','Marshall Islands','Samoa','Singapore','Vanuatu','Vietnam'],
+    cids:[344,458,584,882,702,548,704]
+  },
+  {
+    id:'caribbean', label:'Caribbean',
+    lon:-68, lat:16,
+    juris:['Anguilla','Bahamas','Belize','British Virgin Islands','Cayman Islands','Nevis','Panama','St Lucia','St Vincent'],
+    cids:[660,44,84,92,136,659,591,662,670]
+  },
+  {
+    id:'namerica', label:'North America',
+    lon:-100, lat:40,
+    juris:['Delaware','Florida','Nevada','New York','Wyoming'],
+    cids:[840]
+  },
+  {
+    id:'europe', label:'Europe',
+    lon:12, lat:50,
+    juris:['Cyprus','Gibraltar','Ireland','Liechtenstein','Malta','Netherlands','Portugal','Switzerland','United Kingdom'],
+    cids:[196,292,372,438,470,528,620,756,826]
+  },
+  {
+    id:'middleeast', label:'Middle East',
+    lon:50, lat:25,
+    juris:['Dubai (DIFC)','RAK ICC','DMCC','Abu Dhabi (ADGM)','Bahrain','Qatar','Saudi Arabia'],
+    cids:[784,682,634,48]
+  },
+  {
+    id:'africa', label:'Africa',
+    lon:57, lat:-18,
+    juris:['Mauritius','Seychelles'],
+    cids:[690,480]
+  }
+];
+
+const popup    = document.getElementById('popup');
+const puLabel  = document.getElementById('pu-label');
+const puBody   = document.getElementById('pu-body');
+const regionGlow = document.getElementById('regionGlow');
+const mapOuter = document.getElementById('mapOuter');
+const svg      = d3.select('#worldSvg');
+let   activeId = null, leaveTimer = null;
+let currentMapDraw = null, currentProj = null;
+let featureById = new Map();
+
+const FLAG_CODE_BY_JURIS = {
+  'Hong Kong':'hk',
+  'Labuan (Malaysia)':'my',
+  'Marshall Islands':'mh',
+  'Samoa':'ws',
+  'Singapore':'sg',
+  'Vanuatu':'vu',
+  'Vietnam':'vn',
+  'Anguilla':'ai',
+  'Bahamas':'bs',
+  'Belize':'bz',
+  'British Virgin Islands':'vg',
+  'Cayman Islands':'ky',
+  'Nevis':'kn',
+  'Panama':'pa',
+  'St Lucia':'lc',
+  'St Vincent':'vc',
+  'Delaware':'us',
+  'Florida':'us',
+  'Nevada':'us',
+  'New York':'us',
+  'Wyoming':'us',
+  'Cyprus':'cy',
+  'Gibraltar':'gi',
+  'Ireland':'ie',
+  'Liechtenstein':'li',
+  'Malta':'mt',
+  'Netherlands':'nl',
+  'Portugal':'pt',
+  'Switzerland':'ch',
+  'United Kingdom':'gb',
+  'Dubai (DIFC)':'ae',
+  'RAK ICC':'ae',
+  'DMCC':'ae',
+  'Abu Dhabi (ADGM)':'ae',
+  'Bahrain':'bh',
+  'Qatar':'qa',
+  'Saudi Arabia':'sa',
+  'Mauritius':'mu',
+  'Seychelles':'sc'
+};
+
+function flagUrlByJuris(name) {
+  const cc = FLAG_CODE_BY_JURIS[name];
+  return cc ? `https://flagcdn.com/w40/${cc}.png` : '';
+}
+
+/* ── Pacific-centered EqualEarth:
+   rotate([150,0]) shifts antimeridian to 30°W
+   → Asia stays near center, Americas visible left, Europe/Africa right ── */
+function buildMap() {
+  const W = mapOuter.clientWidth  || 960;
+  const H = mapOuter.clientHeight || 460;
+
+  svg.attr('viewBox', `0 0 ${W} ${H}`);
+
+  svg.select('defs#occ-map-defs').remove();
+  const defs = svg.append('defs').attr('id','occ-map-defs');
+
+  /* Cắt đáy nhẹ — cân bằng với tâm map */
+  const clipH = H * 0.905;
+  defs.append('clipPath').attr('id','occ-map-clip')
+    .append('rect')
+    .attr('x',0).attr('y',0).attr('width',W).attr('height',clipH);
+
+  svg.selectAll('rect.ocean-bg').data([1]).join('rect')
+    .attr('class','ocean-bg')
+    .attr('width',W).attr('height',H)
+    .attr('fill','#ffffff');
+
+  const mapDraw = svg.append('g')
+    .attr('class','map-draw')
+    .attr('clip-path','url(#occ-map-clip)');
+
+  const proj = d3.geoEqualEarth()
+    .rotate([-150, 0])
+    .scale(Math.min(W / 5.32, H / 2.65))
+    .translate([W / 2, H * 0.468]);
+  currentProj = proj;
+
+  const pathFn = d3.geoPath().projection(proj);
+
+  const gratExtent = [[-180, -52], [180, 68]];
+  /* Chỉ một geoGraticule: không chồng hai step → hết cặp line sát nhau ở giữa */
+  mapDraw.selectAll('path.grat-grid').data([d3.geoGraticule()
+    .extent(gratExtent)
+    .step([40, 40])()])
+    .join('path').attr('class','grat-grid')
+    .attr('d', pathFn).attr('fill','none')
+    .attr('stroke','rgba(15,35,55,0.045)')
+    .attr('stroke-width',0.52)
+    .attr('stroke-linecap','round')
+    .attr('stroke-linejoin','round');
+
+  return fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json')
+    .then(r => r.json())
+    .then(world => {
+      const feat = topojson.feature(world, world.objects.countries);
+      featureById = new Map(feat.features.map(f => [+f.id, f]));
+      currentMapDraw = mapDraw;
+
+      mapDraw.select('#cg').remove();
+      mapDraw.append('g').attr('id','cg')
+        .selectAll('path').data(feat.features).enter()
+        .append('path')
+        .attr('class','land')
+        .attr('id', d => `L${d.id}`)
+        .attr('d', pathFn);
+
+      const LABELS = [
+        {text:'Asia Pacific', lon:118, lat:8  },
+        {text:'Middle East',  lon:50,  lat:27 },
+        {text:'Europe',       lon:15,  lat:57 },
+        {text:'Africa',       lon:25,  lat:0  },
+        {text:'N. America',   lon:-98, lat:50 },
+        {text:'Caribbean',    lon:-72, lat:8  },
+        {text:'S. America',   lon:-58, lat:-15},
+      ];
+      mapDraw.selectAll('text.rlabel').remove();
+      LABELS.forEach(lb => {
+        const pt = proj([lb.lon, lb.lat]);
+        if (!pt) return;
+        mapDraw.append('text').attr('class','rlabel')
+          .attr('x', pt[0]).attr('y', pt[1])
+          .text(lb.text);
+      });
+
+      buildPins(mapDraw, proj, W, H);
+    });
+}
+
+const BR=18, IW=30, IH=22;
+
+function buildPins(mapDraw, proj, W, H) {
+  const layer = mapDraw != null ? mapDraw : svg;
+  layer.selectAll('.pin-g').remove();
+
+  REGIONS.forEach(r => {
+    const pt = proj([r.lon, r.lat]);
+    if (!pt) return;
+    r._px = pt[0]; r._py = pt[1];
+
+    const g = layer.append('g')
+      .attr('class','pin-g')
+      .attr('id','pg-'+r.id)
+      .attr('transform',`translate(${r._px},${r._py})`);
+
+    const fx = g.append('g').attr('class','pin-fx');
+    fx.append('circle').attr('class','pin-halo').attr('r',10).attr('cx',0).attr('cy',0);
+    fx.append('circle')
+      .attr('class','pin-pulse-ring').attr('r',6).attr('cx',0).attr('cy',0);
+    fx.append('circle')
+      .attr('class','pin-pulse-ring pin-pulse-ring--b').attr('r',6).attr('cx',0).attr('cy',0);
+
+    const dw = g.append('g').attr('class','pin-dot-wrap');
+    dw.append('circle').attr('r',8 ).attr('fill','rgba(201,31,38,.22)');
+    dw.append('circle').attr('r',5.5).attr('fill','#c91f26')
+      .attr('stroke','#8f1820').attr('stroke-width',0.7).attr('stroke-opacity',0.55);
+    dw.append('circle').attr('r',2  ).attr('fill','#fff').attr('opacity',.92);
+
+    /* badge */
+    const bw = g.append('g').attr('class','pin-badge-wrap');
+    bw.append('circle').attr('r',BR+7)
+      .attr('fill','rgba(201,31,38,.1)')
+      .attr('stroke','rgba(201,31,38,.2)').attr('stroke-width',1.1);
+    bw.append('circle').attr('r',BR)
+      .attr('fill','#fff').attr('stroke','#dde4ea').attr('stroke-width',.8);
+    bw.append('use')
+      .attr('href','#occ-sym')
+      .attr('x',-IW/2).attr('y',-IH/2)
+      .attr('width',IW).attr('height',IH);
+
+    g.on('mouseenter', () => { clearTimeout(leaveTimer); openPin(r); })
+     .on('mouseleave', () => { leaveTimer = setTimeout(closePin, 180); });
+  });
+}
+
+function openPin(r) {
+  if (activeId === r.id) return;
+  activeId = r.id;
+  d3.selectAll('.land').classed('hi', false);
+  r.cids.forEach(c => d3.select(`#L${c}`).classed('hi', true));
+  d3.selectAll('.pin-g').classed('open', false);
+  d3.select('#pg-'+r.id).classed('open', true);
+  puLabel.textContent = r.label;
+  puBody.innerHTML = r.juris.map(j =>
+    `<div class="pu-item" onclick="sendPrompt('Cho tôi thông tin chi tiết offshore company formation tại ${j}')">
+      <img class="pu-flag" src="${flagUrlByJuris(j)}" alt="${j} flag" loading="lazy" referrerpolicy="no-referrer" />
+      <span class="pu-name">${j}</span>
+      <span class="pu-arrow">›</span>
+    </div>`
+  ).join('');
+  renderJurisdictionDots(r.cids);
+  updateRegionGlow(r);
+  posPopup(r);
+  popup.classList.add('show');
+}
+
+function closePin() {
+  activeId = null;
+  regionGlow.classList.remove('show');
+  popup.classList.remove('show');
+  d3.selectAll('.land').classed('hi', false);
+  if (currentMapDraw) currentMapDraw.select('#juris-dots').remove();
+  d3.selectAll('.pin-g').classed('open', false);
+}
+
+function updateRegionGlow(r) {
+  const GLOW_PRESETS = {
+    asia:       { size: 0.98, dx:  0.03,  dy:  0.08 },
+    caribbean:  { size: 0.56, dx:  0.02,  dy:  0.02 },
+    namerica:   { size: 0.62, dx:  0.01,  dy:  0.02 },
+    europe:     { size: 0.52, dx:  0.01,  dy:  0.015 },
+    middleeast: { size: 0.50, dx:  0.01,  dy:  0.02 },
+    africa:     { size: 0.62, dx:  0.015, dy:  0.03 }
+  };
+  const p = GLOW_PRESETS[r.id];
+  if (!p) { regionGlow.classList.remove('show'); return; }
+
+  const { x, y } = viewBoxToMapOuter(r._px, r._py);
+  const countBoost = Math.min(0.26, Math.max(0, (r.juris.length - 2) * 0.03));
+  const size = Math.min(mapOuter.clientWidth, mapOuter.clientHeight) * (p.size + countBoost);
+  regionGlow.style.left = `${x + mapOuter.clientWidth * p.dx}px`;
+  regionGlow.style.top = `${y + mapOuter.clientHeight * p.dy}px`;
+  regionGlow.style.width = `${size}px`;
+  regionGlow.style.height = `${size}px`;
+  regionGlow.classList.add('show');
+}
+
+function renderJurisdictionDots(cids) {
+  if (!currentMapDraw || !currentProj) return;
+  const points = cids
+    .map(id => {
+      const f = featureById.get(+id);
+      if (!f) return null;
+      const ll = d3.geoCentroid(f);
+      const p = currentProj(ll);
+      return p ? { x: p[0], y: p[1], id } : null;
+    })
+    .filter(Boolean);
+
+  currentMapDraw.select('#juris-dots').remove();
+  const g = currentMapDraw.append('g').attr('id','juris-dots');
+  g.selectAll('circle').data(points).enter()
+    .append('circle')
+    .attr('cx', d => d.x)
+    .attr('cy', d => d.y)
+    .attr('r', 2.6)
+    .attr('fill', '#3d8ec4')
+    .attr('stroke', '#ffffff')
+    .attr('stroke-width', 1.1)
+    .attr('opacity', .95);
+}
+
+/** Map viewBox (vx,vy) to coordinates inside #mapOuter. SVG uses uniform scale (meet) + centering, not stretch. */
+function viewBoxToMapOuter(vx, vy) {
+  const or = mapOuter.getBoundingClientRect();
+  const sr = document.getElementById('worldSvg').getBoundingClientRect();
+  const parts = svg.attr('viewBox').split(/\s+/);
+  const W2 = parseFloat(parts[2], 10);
+  const H2 = parseFloat(parts[3], 10);
+  const scale = Math.min(sr.width / W2, sr.height / H2);
+  const offX = (sr.width - W2 * scale) * 0.5;
+  const offY = (sr.height - H2 * scale) * 0.5;
+  return {
+    x: (sr.left - or.left) + offX + vx * scale,
+    y: (sr.top  - or.top)  + offY + vy * scale,
+    scale
+  };
+}
+
+function posPopup(r) {
+  const { x: pinX, y: pinY, scale } = viewBoxToMapOuter(r._px, r._py);
+  const pad = 6;
+  const aboveGap = 10 + (BR + 7) * scale;
+
+  popup.style.visibility = 'hidden';
+  popup.style.display = 'block';
+  const ph = popup.offsetHeight;
+  const pw = Math.max(popup.offsetWidth, 1);
+  popup.style.visibility = '';
+  popup.style.display = '';
+
+  let left = pinX - pw * 0.5;
+  let top = pinY - ph - aboveGap;
+
+  const or = mapOuter.getBoundingClientRect();
+  if (left < pad) left = pad;
+  if (left + pw > or.width - pad) left = or.width - pw - pad;
+  if (top < pad) {
+    top = pinY + aboveGap;
+  }
+  if (top + ph > or.height - pad) top = Math.max(pad, or.height - ph - pad);
+
+  popup.style.left = left + 'px';
+  popup.style.top = top + 'px';
+}
+
+popup.addEventListener('mouseenter', () => clearTimeout(leaveTimer));
+popup.addEventListener('mouseleave', () => { leaveTimer = setTimeout(closePin, 120); });
+
+/* build on load */
+buildMap();
+
+/* rebuild on resize */
+let resizeT;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    closePin();
+    svg.selectAll('*').remove();
+    buildMap();
+  }, 200);
+});
+</script>
