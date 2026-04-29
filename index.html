@@ -179,7 +179,7 @@ html,body{height:100%;margin:0;background:#fff;}
   text-transform:none;
 }
 .pu-body{
-  background:#eff1f4;
+  background:#ffffff;
   border-radius:0 0 10px 10px;
   padding:6px 4px 8px;
   box-shadow:none;
@@ -199,7 +199,7 @@ html,body{height:100%;margin:0;background:#fff;}
   line-height:1.3;
 }
 .pu-item:hover{
-  background:#dce2eb;
+  background:#EDF4FF;
   border-color:#2b77f3;
   color:#2b77f3;
 }
@@ -225,11 +225,15 @@ html,body{height:100%;margin:0;background:#fff;}
 /* region labels */
 .rlabel{
   font-family:'Inter',sans-serif;
-  font-size:7.5px;font-weight:600;
+  font-size:8.8px;font-weight:600;
   fill:#8a939d;letter-spacing:.07em;
   text-transform:uppercase;pointer-events:none;
   text-anchor:middle;dominant-baseline:middle;
   opacity:.92;
+}
+.rlabel.rlabel-major{
+  font-size:10px;
+  font-weight:700;
 }
 </style>
 
@@ -264,34 +268,34 @@ html,body{height:100%;margin:0;background:#fff;}
 <script>
 const REGIONS = [
   {
-    id:'asia', label:'Asia Pacific',
+    id:'asia', label:'Asia Pacific.',
     lon:118, lat:15,
-    juris:['Hong Kong','Labuan (Malaysia)','Marshall Islands','Samoa','Singapore','Vanuatu','Vietnam'],
+    juris:['Hong Kong','Labuan, Malaysia','Marshall Islands','Samoa','Singapore','Vanuatu','Vietnam'],
     cids:[344,458,584,882,702,548,704]
   },
   {
     id:'caribbean', label:'Caribbean',
     lon:-68, lat:16,
-    juris:['Anguilla','Bahamas','Belize','British Virgin Islands','Cayman Islands','Nevis','Panama','St Lucia','St Vincent'],
+    juris:['Anguilla','Belize','British Virgin Islands','Cayman Islands','Panama','Saint Kitts and Nevis','Saint Lucia','Saint Vincent and the Grenadines','The Bahamas'],
     cids:[660,44,84,92,136,659,591,662,670]
   },
   {
     id:'namerica', label:'North America',
     lon:-100, lat:40,
-    juris:['Delaware','Florida','Nevada','New York','Wyoming'],
+    juris:['United States of America'],
     cids:[840]
   },
   {
     id:'europe', label:'Europe',
     lon:12, lat:50,
-    juris:['Cyprus','Gibraltar','Ireland','Liechtenstein','Malta','Netherlands','Portugal','Switzerland','United Kingdom'],
-    cids:[196,292,372,438,470,528,620,756,826]
+    juris:['Cyprus','Gibraltar','Malta','Netherlands','Switzerland','United Kingdom'],
+    cids:[196,292,470,528,756,826]
   },
   {
     id:'middleeast', label:'Middle East',
     lon:50, lat:25,
-    juris:['Dubai (DIFC)','RAK ICC','DMCC','Abu Dhabi (ADGM)','Bahrain','Qatar','Saudi Arabia'],
-    cids:[784,682,634,48]
+    juris:['United Arab Emirates'],
+    cids:[784]
   },
   {
     id:'africa', label:'Africa',
@@ -313,42 +317,29 @@ let featureById = new Map();
 
 const FLAG_CODE_BY_JURIS = {
   'Hong Kong':'hk',
-  'Labuan (Malaysia)':'my',
+  'Labuan, Malaysia':'my',
   'Marshall Islands':'mh',
   'Samoa':'ws',
   'Singapore':'sg',
   'Vanuatu':'vu',
   'Vietnam':'vn',
   'Anguilla':'ai',
-  'Bahamas':'bs',
+  'The Bahamas':'bs',
   'Belize':'bz',
   'British Virgin Islands':'vg',
   'Cayman Islands':'ky',
-  'Nevis':'kn',
+  'Saint Kitts and Nevis':'kn',
   'Panama':'pa',
-  'St Lucia':'lc',
-  'St Vincent':'vc',
-  'Delaware':'us',
-  'Florida':'us',
-  'Nevada':'us',
-  'New York':'us',
-  'Wyoming':'us',
+  'Saint Lucia':'lc',
+  'Saint Vincent and the Grenadines':'vc',
+  'United States of America':'us',
   'Cyprus':'cy',
   'Gibraltar':'gi',
-  'Ireland':'ie',
-  'Liechtenstein':'li',
   'Malta':'mt',
   'Netherlands':'nl',
-  'Portugal':'pt',
   'Switzerland':'ch',
   'United Kingdom':'gb',
-  'Dubai (DIFC)':'ae',
-  'RAK ICC':'ae',
-  'DMCC':'ae',
-  'Abu Dhabi (ADGM)':'ae',
-  'Bahrain':'bh',
-  'Qatar':'qa',
-  'Saudi Arabia':'sa',
+  'United Arab Emirates':'ae',
   'Mauritius':'mu',
   'Seychelles':'sc'
 };
@@ -433,7 +424,9 @@ function buildMap() {
       LABELS.forEach(lb => {
         const pt = proj([lb.lon, lb.lat]);
         if (!pt) return;
-        mapDraw.append('text').attr('class','rlabel')
+        const isMajor = lb.text === 'Asia Pacific' || lb.text === 'Africa';
+        mapDraw.append('text')
+          .attr('class', `rlabel${isMajor ? ' rlabel-major' : ''}`)
           .attr('x', pt[0]).attr('y', pt[1])
           .text(lb.text);
       });
